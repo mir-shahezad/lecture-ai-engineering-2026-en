@@ -29,6 +29,32 @@ server.tool()(tools.search_glossary)
 
 server.tool()(tools.get_lecture_summary)
 
+MAX_QUIZ_QUESTIONS = 5
+
+
+def _key_points(lecture: int) -> list[str]:
+    text = (tools.DATA_DIR / "lectures" / f"{lecture:02d}.md").read_text(encoding="utf-8")
+    section = text.split("## Key Points", 1)[1].split("\n## ", 1)[0]
+    return [line.split(". ", 1)[1] for line in section.splitlines() if line[:1].isdigit()]
+
+
+@server.tool()
+def make_quiz(lecture: int, count: int = 3) -> str:
+    """Make a short quiz from the key points of one session.
+
+    Use when asked for a quiz or practice questions about a session, such as "Make a quiz for Lecture 02".
+    lecture is the session number starting at 1. count is the number of questions (1 to 5, default 3).
+    """
+    available = sorted(int(p.stem) for p in (tools.DATA_DIR / "lectures").glob("*.md"))
+    if lecture not in available:
+        listed = ", ".join(str(n) for n in available)
+        return f"Lecture {lecture} is not available. Choose one of these lectures: {listed}."
+    if not 1 <= count <= MAX_QUIZ_QUESTIONS:
+        return f"count must be between 1 and {MAX_QUIZ_QUESTIONS}, but {count} was given. Ask again with a valid count."
+    points = _key_points(lecture)[:count]
+    questions = [f"Q{i}. Explain in your own words: {p}" for i, p in enumerate(points, 1)]
+    return f"Quiz for Lecture {lecture:02d}:\n" + "\n".join(questions)
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Glossary MCP server")

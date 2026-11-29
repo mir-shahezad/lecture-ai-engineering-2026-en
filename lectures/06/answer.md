@@ -19,7 +19,7 @@
 
 <!-- Complete one of the Basic, Implementation, or Advanced levels. -->
 
-- Level attempted (Basic / Implementation / Advanced) — Basic
+- Level attempted (Basic / Implementation / Advanced) — Basic and Implementation
 - What you did — In `app/mcp_server.py`, replaced the `# TODO(Basic homework)` line with `server.tool()(tools.get_lecture_summary)`, so the glossary MCP server exposes a second tool. The exercise changes were committed first, so `git status` showed only `app/mcp_server.py` modified.
 - Results —
   - `--list-tools` now shows 8 tools, including `glossary_get_lecture_summary`.
@@ -29,3 +29,17 @@
   - One line was enough: the existing `get_lecture_summary` function in `app/tools.py` became an MCP tool, and the agent picked it with no prompt change. The function's docstring serves as the tool description the model sees.
   - Before the change, the same question could not use a summary tool. The glossary tool only matches terms.
   - In my shell, plain `pytest` reported 8 errors (`PermissionError` on the default temp folder, also present without my edit). Running with `--basetemp=.pytest_tmp` passed all 25 tests.
+
+  ### Implementation
+
+  - What I did — `make_quiz` is not in this repo's `app/tools.py`, so I wrote a new tool in `app/mcp_server.py` with `@server.tool()`: `make_quiz(lecture, count=3)`. It builds a quiz from the numbered "Key Points" in `data/lectures/NN.md`. An unknown lecture or a `count` outside 1–5 makes it `return` a clear message (listing valid lectures, or the allowed range). Added offline tests in `tests/test_make_quiz.py`; the full suite has 30 passing tests.
+  - Results (live, `--trace`) —
+    - "Make a 2-question quiz for Lecture 02." called `glossary_make_quiz({'count': 2, 'lecture': 2})` and returned a 2-question quiz.
+    - "Make a quiz for Lecture 99." did **not** call my tool. The model chose `glossary_get_lecture_summary({'lecture': 99})`, which returned its own "not available yet" message.
+    - "Use the make_quiz tool to make a quiz for Lecture 99." called `glossary_make_quiz({'lecture': 99})`. The `[tool return]` line was `Lecture 99 is not available. Choose one of these lectures: 1, 2, 3, 4, 6.` and the model told me the valid lectures.
+    - With `raise ValueError(...)` temporarily in place of the `return`, the same command showed `[tool error] glossary_make_quiz -> Error executing tool make_quiz`. I then restored `return`.
+  - Observations and questions —
+    - `return` vs `raise`: a returned message reaches the model in full, so it could name the valid lectures. A raised exception reaches the model only as the generic "Error executing tool make_quiz", so it could only say an error occurred and guess that the lecture may not exist. For input mistakes the model can correct, `return` a message.
+    - Descriptions beat error messages: for "Make a 9-question quiz for Lecture 02." the model read "1 to 5" in my docstring and called the tool with `count: 5`, so my count message never ran. It then wrote 9 questions anyway, 4 of them its own invention rather than from the tool. Tool results need checking against what the user asked for.
+    - Which tool the model picks depends on the wording of the request, as the Lecture 99 runs showed.
+    - What I verified myself: the tool messages by calling the function directly and with the tests, and all four live traces above.
