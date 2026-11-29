@@ -19,7 +19,7 @@
 
 <!-- Complete one of the Basic, Implementation, or Advanced levels. -->
 
-- Level attempted (Basic / Implementation / Advanced) — Basic and Implementation
+- Level attempted (Basic / Implementation / Advanced) — Basic, Implementation and Advanced
 - What you did — In `app/mcp_server.py`, replaced the `# TODO(Basic homework)` line with `server.tool()(tools.get_lecture_summary)`, so the glossary MCP server exposes a second tool. The exercise changes were committed first, so `git status` showed only `app/mcp_server.py` modified.
 - Results —
   - `--list-tools` now shows 8 tools, including `glossary_get_lecture_summary`.
@@ -43,3 +43,26 @@
     - Descriptions beat error messages: for "Make a 9-question quiz for Lecture 02." the model read "1 to 5" in my docstring and called the tool with `count: 5`, so my count message never ran. It then wrote 9 questions anyway, 4 of them its own invention rather than from the tool. Tool results need checking against what the user asked for.
     - Which tool the model picks depends on the wording of the request, as the Lecture 99 runs showed.
     - What I verified myself: the tool messages by calling the function directly and with the tests, and all four live traces above.
+
+### Advanced
+
+- Software compared — VS Code (GitHub Copilot agent, native Copilot configuration). Checked on 2026-11-29 (the pages show a last-updated date of 11/25/2026) from the official docs, with no hands-on test in VS Code:
+  - https://code.visualstudio.com/docs/agent-customization/mcp-servers
+  - https://code.visualstudio.com/docs/agents/reference/mcp-configuration
+- Comparison with `app/mcp_servers.json` —
+
+| Question | VS Code (native Copilot configuration) | This course's `app/mcp_servers.json` |
+|---|---|---|
+| Where does the configuration go? | `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`) for all workspaces, or `.mcp.json` at the workspace root to share with a team. Also settable through the UI: **MCP: Add Server** or **Chat: Open Customizations**. | `app/mcp_servers.json`, a file inside this repo that `app/mcp_agent.py` reads |
+| Top-level key | `mcpServers` | `mcpServers` (same) |
+| Start a server with a command | `"type": "stdio"`, `"command"`, `"args"`, plus optional `env` and `cwd` | `"command"` and `"args"`. No `type`; the agent decides by whether `command` or `url` is present |
+| Connect by URL | `"type": "http"` (Streamable HTTP) or legacy `"sse"`, with `"url"` and optional `headers` or `oauthClientId` | `"url"` only (for example `aws`) |
+| Scope | Personal (all workspaces) or one project (workspace-root `.mcp.json`) | One project, and only for this course's agent |
+| Extra features | `tools` list to limit which server tools are exposed, `${NAME}` environment references, sign-in/OAuth, tool-approval prompts and trust prompts | None of these. Every tool of every listed server is given to the model |
+
+- Differences and observations —
+  - The core format is the same: `mcpServers`, with a `command` plus `args` entry for local servers and a `url` entry for remote ones. So our three servers (`glossary`, `fetch`, `aws`) would work in VS Code's file almost unchanged, adding only `"type": "stdio"` or `"type": "http"`.
+  - VS Code adds control that our agent lacks: a `tools` allow-list, trust and approval prompts, authentication, and environment-variable references so keys stay out of files. In our setup the model sees all 9 tools.
+  - The older VS Code `.vscode/mcp.json` and profile `mcp.json` use a different top-level key (`servers`). The docs say not to use them for new Copilot configurations, so a file copied from one client may need adjusting for another.
+  - The docs warn that local servers run code with your permissions and to review the publisher first. This matches what I saw with the `fetch` description and the remote `aws` server.
+  - Configuration formats change between versions, so this reflects the docs on the date above only.
