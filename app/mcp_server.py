@@ -27,7 +27,7 @@ server = MCPServer(
 # Expose the same function as in Lecture 03 as an MCP tool. Its docstring and type hints become the description
 server.tool()(tools.search_glossary)
 
-# TODO(Basic homework): expose get_lecture_summary as well
+server.tool()(tools.get_lecture_summary)
 
 
 def main() -> None:
