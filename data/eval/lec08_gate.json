@@ -5,6 +5,7 @@
     "citation": "The answer contains a lecture and page citation.",
     "searched": "The agent calls search_materials.",
     "no_search_error": "search_materials returns no error.",
-    "expected_lecture": "A citation names the expected lecture."
+    "expected_lecture": "A citation names the expected lecture.",
+    "cited_pages_retrieved": "Every recognized cited lecture and displayed page was retrieved."
   }
 }

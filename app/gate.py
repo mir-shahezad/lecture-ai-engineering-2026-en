@@ -34,7 +34,9 @@ EXPERIMENT = "lec08-gate"
 
 # Match the citation supplied by the localized DB, or the plain Lecture N / PDF p.N fallback.
 CITATION = re.compile('(?i)\\bLecture\\s+(?P<lecture>\\d+)\\s*[·•,:–-]?\\s*(?:(?:translated\\ PDF|Japanese\\ source|PDF)\\s*[,،:]?\\s*)?(?:p(?:age)?\\.?)\\s*(?P<page>\\d+)')
-CHECK_NAMES = {'citation': 'Citation', 'searched': 'Search', 'no_search_error': 'No search error', 'expected_lecture': 'Expected lecture'}
+NEXT_CITED_PAGE = re.compile(r'\s*(?:,\s*(?:and\s+)?|and\s+|&\s*)(?:p(?:age)?\.?\s*)?(\d+)', re.IGNORECASE)
+PAGE_RANGE_END = re.compile(r'\s*[-–]\s*(?:p(?:age)?\.?\s*)?(\d+)', re.IGNORECASE)
+CHECK_NAMES = {'citation': 'Citation', 'searched': 'Search', 'no_search_error': 'No search error', 'expected_lecture': 'Expected lecture', 'cited_pages_retrieved': 'Cited pages retrieved'}
 
 # Inputs that determine an answer, mapped to the fields recorded in an MLflow run.
 CATEGORIES = {
@@ -156,13 +158,33 @@ def check_answer(answer: str, called: list[str], search_errors: list[str], expec
 
     retrieved contains pairs of (lecture, cited page) returned by search.
     """
-    cited = {int(match["lecture"]) for match in CITATION.finditer(answer)}
-    # TODO(Lecture 08 implementation): Check that cited pages are in retrieved.
+    cited_pages = set()
+    valid_ranges = True
+    for match in CITATION.finditer(answer):
+        lecture = int(match["lecture"])
+        page = int(match["page"])
+        position = match.end()
+        while True:
+            cited_pages.add((lecture, page))
+            if range_end := PAGE_RANGE_END.match(answer, position):
+                last_page = int(range_end.group(1))
+                if last_page < page or last_page - page + 1 > len(retrieved):
+                    valid_ranges = False
+                else:
+                    cited_pages.update((lecture, n) for n in range(page, last_page + 1))
+                position = range_end.end()
+            next_page = NEXT_CITED_PAGE.match(answer, position)
+            if not next_page:
+                break
+            page = int(next_page.group(1))
+            position = next_page.end()
+    cited = {lecture for lecture, _ in cited_pages}
     return {
         "citation": bool(cited),
         "searched": "search_materials" in called,
         "no_search_error": not search_errors,
         "expected_lecture": expect_lecture in cited,
+        "cited_pages_retrieved": bool(cited_pages) and valid_ranges and cited_pages <= retrieved,
     }
 
 
